@@ -1,0 +1,459 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Watermark Cleaner</title>
+<meta name="description" content="Remove hidden Unicode watermark characters from text, entirely in your browser. No upload, no server." />
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --ink: #1a2233;
+    --muted: #5b6577;
+    --line: #e3e8f0;
+    --accent: #3b5bdb;
+    --accent-ink: #ffffff;
+    --field: #fbfcfe;
+    --good: #2f9e44;
+    --warn: #e8590c;
+    --shadow: 0 1px 2px rgba(20,30,60,.06), 0 8px 24px rgba(20,30,60,.06);
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f131a;
+      --card: #171c26;
+      --ink: #e8ecf4;
+      --muted: #9aa5b8;
+      --line: #262d3b;
+      --accent: #6b8afd;
+      --accent-ink: #0b1020;
+      --field: #10151d;
+      --good: #51cf66;
+      --warn: #ff922b;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { text-align: center; margin: 8px 0 20px; }
+  h1 { font-size: 1.6rem; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .tag { color: var(--muted); margin: 0; font-size: .95rem; }
+
+  .tabs { display: flex; gap: 8px; background: var(--card); border: 1px solid var(--line);
+    padding: 6px; border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 18px; }
+  .tabs button { flex: 1; appearance: none; border: 0; cursor: pointer; padding: 10px 12px;
+    border-radius: 8px; font: inherit; font-weight: 600; color: var(--muted); background: transparent; }
+  .tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+  .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 18px; }
+  .panel[hidden] { display: none; }
+
+  h2 { font-size: 1.15rem; margin: 2px 0 4px; }
+  .hint { color: var(--muted); font-size: .9rem; margin: 0 0 12px; }
+
+  label.field { display: block; font-weight: 600; font-size: .9rem; margin: 12px 0 6px; }
+  textarea {
+    width: 100%; min-height: 150px; resize: vertical; padding: 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--field); color: var(--ink);
+    font: 14px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  textarea[readonly] { background: color-mix(in srgb, var(--field) 85%, var(--accent) 4%); }
+
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+
+  button.btn {
+    appearance: none; cursor: pointer; border: 1px solid transparent; border-radius: 10px;
+    padding: 11px 18px; font: inherit; font-weight: 600; background: var(--accent); color: var(--accent-ink);
+  }
+  button.btn.secondary { background: transparent; color: var(--ink); border-color: var(--line); }
+  button.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.btn:active { transform: translateY(1px); }
+  .link { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit;
+    padding: 0; text-decoration: underline; }
+
+  .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px;
+    padding: 12px; border: 1px dashed var(--line); border-radius: 10px; }
+  .check input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); flex: 0 0 auto; }
+  .check .lbl { font-weight: 600; }
+  .check .sub { color: var(--muted); font-size: .85rem; font-weight: 400; }
+
+  .status { margin-top: 12px; font-size: .92rem; color: var(--muted); min-height: 1.2em; }
+  .status strong { color: var(--ink); }
+
+  /* gauge */
+  .gauge-num { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 8px; }
+  .gauge-num .score { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+  .gauge-num .of { color: var(--muted); font-weight: 600; }
+  .bar { height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .bar > span { display: block; height: 100%; width: 0; border-radius: 999px; transition: width .35s ease; }
+  .marks { margin: 12px 0 4px; font-size: 1.02rem; font-weight: 600; }
+  .breakdown { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; }
+  .chip { font-size: .82rem; background: var(--field); border: 1px solid var(--line);
+    padding: 4px 10px; border-radius: 999px; color: var(--ink); }
+  .chip b { color: var(--warn); }
+
+  .caveat { margin-top: 16px; padding: 12px 14px; border-left: 3px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--card)); border-radius: 8px;
+    font-size: .86rem; color: var(--muted); }
+
+  footer { text-align: center; color: var(--muted); font-size: .82rem; margin-top: 26px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Watermark Cleaner</h1>
+    <p class="tag">Strip hidden Unicode watermark marks from text &mdash; 100% in your browser, nothing leaves your device.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-clean" aria-controls="panel-clean" aria-selected="true">Clean text</button>
+    <button role="tab" id="tab-scan" aria-controls="panel-scan" aria-selected="false">Scan / score</button>
+  </div>
+
+  <!-- SECTION A -->
+  <section class="card panel" id="panel-clean" role="tabpanel" aria-labelledby="tab-clean">
+    <h2>Clean text</h2>
+    <p class="hint">Paste text below and remove invisible watermark characters. <button type="button" class="link" id="clean-example">Load an example</button></p>
+
+    <label class="field" for="clean-in">Input</label>
+    <textarea id="clean-in" placeholder="Paste text here&hellip;" spellcheck="false"></textarea>
+
+    <div class="check">
+      <input type="checkbox" id="aggressive" />
+      <label for="aggressive">
+        <span class="lbl">Aggressive mode</span><br />
+        <span class="sub">Also strip emoji joiners &amp; variation selectors, and normalize look-alike letters (Cyrillic / full-width). May alter legitimate non-Latin text and emoji &mdash; off by default.</span>
+      </label>
+    </div>
+
+    <div class="row">
+      <button type="button" class="btn" id="clean-run">Clean</button>
+      <button type="button" class="btn secondary" id="clean-clear">Clear</button>
+    </div>
+
+    <label class="field" for="clean-out">Output</label>
+    <textarea id="clean-out" readonly placeholder="Cleaned text appears here&hellip;" spellcheck="false"></textarea>
+    <div class="row">
+      <button type="button" class="btn secondary" id="clean-copy">Copy</button>
+      <span class="status" id="clean-status" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- SECTION B -->
+  <section class="card panel" id="panel-scan" role="tabpanel" aria-labelledby="tab-scan" hidden>
+    <h2>Scan / detection score</h2>
+    <p class="hint">Count hidden watermark marks without changing the text. <button type="button" class="link" id="scan-example">Load an example</button></p>
+
+    <label class="field" for="scan-in">Text to scan</label>
+    <textarea id="scan-in" placeholder="Paste text to scan&hellip;" spellcheck="false"></textarea>
+
+    <div class="row">
+      <button type="button" class="btn" id="scan-run">Scan</button>
+      <button type="button" class="btn secondary" id="scan-clear">Clear</button>
+    </div>
+
+    <div id="scan-results" aria-live="polite">
+      <div class="gauge-num">
+        <span class="score" id="scan-score">0</span><span class="of">/ 100</span>
+      </div>
+      <div class="bar"><span id="scan-bar"></span></div>
+      <p class="marks" id="scan-marks">Enter text and press Scan.</p>
+      <div class="breakdown" id="scan-breakdown"></div>
+    </div>
+
+    <p class="caveat">This score measures hidden, machine-readable watermarks (invisible Unicode characters and formatting marks) found in the text. It does NOT predict whether a statistical AI-writing detector (such as GPTZero, Turnitin, or Originality.ai) will classify the text as AI-generated &mdash; no tool can reliably do that. Cleaning removes these hidden marks but does not change your wording.</p>
+  </section>
+
+  <footer>
+    Everything runs locally in your browser. No text is uploaded, stored, or sent anywhere.
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- Character sets (by code point) ----
+  var ZERO_WIDTH = new Set([0x200B,0x200C,0x200D,0x2060,0xFEFF,0x180E]);
+  var BIDI = new Set([0x061C,0x200E,0x200F,0x202A,0x202B,0x202C,0x202D,0x202E,0x2066,0x2067,0x2068,0x2069]);
+  var FORMAT_CONTROL = new Set([
+    0x00AD,0x034F,0x115F,0x1160,0x17B4,0x17B5,0x180B,0x180C,0x180D,
+    0x2061,0x2062,0x2063,0x2064,0x206A,0x206B,0x206C,0x206D,0x206E,0x206F,
+    0xFFF9,0xFFFA,0xFFFB
+  ]);
+  var LOOKALIKE_SPACE = new Set([
+    0x00A0,0x1680,0x2000,0x2001,0x2002,0x2003,0x2004,0x2005,0x2006,0x2007,
+    0x2008,0x2009,0x200A,0x202F,0x205F,0x3000
+  ]);
+  var CONFUSABLES = new Map([
+    // Cyrillic capitals
+    [0x0410,'A'],[0x0412,'B'],[0x0415,'E'],[0x041A,'K'],[0x041C,'M'],[0x041D,'H'],
+    [0x041E,'O'],[0x0420,'P'],[0x0421,'C'],[0x0422,'T'],[0x0425,'X'],
+    // Cyrillic small
+    [0x0430,'a'],[0x0435,'e'],[0x043E,'o'],[0x0440,'p'],[0x0441,'c'],[0x0443,'y'],
+    [0x0445,'x'],[0x0456,'i']
+  ]);
+
+  var RE_CF = /\p{Cf}/u;
+  var RE_L = /\p{L}/u;
+
+  function isEmojiBase(cp) {
+    if (cp === null) return false;
+    if (cp >= 0x1F000 && cp <= 0x1FAFF) return true;
+    if (cp >= 0x2600 && cp <= 0x27BF) return true;
+    if (cp >= 0x2B00 && cp <= 0x2BFF) return true;
+    if (cp === 0x00A9 || cp === 0x00AE || cp === 0x2122 || cp === 0x3030 ||
+        cp === 0x303D || cp === 0x3297 || cp === 0x3299) return true;
+    if (cp >= 0x30 && cp <= 0x39) return true; // digits 0-9
+    if (cp === 0x23 || cp === 0x2A) return true; // # and *
+    return false;
+  }
+
+  // Core: iterate by code point, return cleaned text + counts.
+  function analyze(text, aggressive) {
+    var out = [];
+    var prevKept = null; // last kept, non-glue character (as a string) or null
+    var counts = {
+      "zero-width": 0, "bidi": 0, "format-control": 0, "variation-selector": 0,
+      "tag-char": 0, "private-use": 0, "other-format": 0,
+      "look-alike space": 0, "look-alike letter": 0
+    };
+    var removed = 0, replacedSpaces = 0, confusables = 0;
+
+    for (var ch of text) {
+      var cp = ch.codePointAt(0);
+      var prevCp = prevKept === null ? null : prevKept.codePointAt(0);
+
+      // 3) PRESERVE load-bearing invisibles (unless aggressive)
+      if (!aggressive) {
+        // emoji joiner / selector bound to an emoji base
+        if ((cp === 0x200D || cp === 0xFE0F || cp === 0xFE0E) && isEmojiBase(prevCp)) {
+          out.push(ch);
+          continue; // keep, but do NOT update prevKept (glue)
+        }
+        // script joiner after a non-ASCII letter
+        if ((cp === 0x200C || cp === 0x200D) && prevCp !== null && prevCp > 0x7F && RE_L.test(prevKept)) {
+          out.push(ch);
+          continue; // keep, glue
+        }
+      }
+
+      // 1) STRIP
+      var stripCat = null;
+      if (ZERO_WIDTH.has(cp)) stripCat = "zero-width";
+      else if (BIDI.has(cp)) stripCat = "bidi";
+      else if (FORMAT_CONTROL.has(cp)) stripCat = "format-control";
+      else if ((cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xE0100 && cp <= 0xE01EF)) stripCat = "variation-selector";
+      else if (cp === 0xE0001 || (cp >= 0xE0020 && cp <= 0xE007F)) stripCat = "tag-char";
+      else if ((cp >= 0xE000 && cp <= 0xF8FF) || (cp >= 0xF0000 && cp <= 0xFFFFD) || (cp >= 0x100000 && cp <= 0x10FFFD)) stripCat = "private-use";
+      else if (RE_CF.test(ch) && !LOOKALIKE_SPACE.has(cp)) stripCat = "other-format";
+
+      if (stripCat) {
+        counts[stripCat]++;
+        removed++;
+        continue; // removed entirely; prevKept unchanged
+      }
+
+      // 2) REPLACE look-alike space with a normal space
+      if (LOOKALIKE_SPACE.has(cp)) {
+        out.push(" ");
+        counts["look-alike space"]++;
+        replacedSpaces++;
+        prevKept = " ";
+        continue;
+      }
+
+      // 4) CONFUSABLES (aggressive only)
+      if (aggressive) {
+        var rep = null;
+        if (CONFUSABLES.has(cp)) rep = CONFUSABLES.get(cp);
+        else if (cp >= 0xFF21 && cp <= 0xFF3A) rep = String.fromCharCode(cp - 0xFF21 + 0x41);
+        else if (cp >= 0xFF41 && cp <= 0xFF5A) rep = String.fromCharCode(cp - 0xFF41 + 0x61);
+        if (rep !== null) {
+          out.push(rep);
+          counts["look-alike letter"]++;
+          confusables++;
+          prevKept = rep;
+          continue;
+        }
+      }
+
+      // Everything else: keep as-is
+      out.push(ch);
+      prevKept = ch;
+    }
+
+    var marks = removed + replacedSpaces + confusables;
+    return {
+      cleaned: out.join(""),
+      counts: counts,
+      removed: removed,
+      replacedSpaces: replacedSpaces,
+      confusables: confusables,
+      marks: marks
+    };
+  }
+
+  var CATEGORY_ORDER = [
+    "zero-width", "bidi", "format-control", "variation-selector",
+    "tag-char", "private-use", "other-format", "look-alike space", "look-alike letter"
+  ];
+
+  function breakdownParts(counts) {
+    var parts = [];
+    for (var i = 0; i < CATEGORY_ORDER.length; i++) {
+      var k = CATEGORY_ORDER[i];
+      if (counts[k] > 0) parts.push({ name: k, n: counts[k] });
+    }
+    return parts;
+  }
+
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+
+  // ---- DOM helpers ----
+  function $(id) { return document.getElementById(id); }
+
+  // Tabs
+  var tabClean = $("tab-clean"), tabScan = $("tab-scan");
+  var panelClean = $("panel-clean"), panelScan = $("panel-scan");
+  function selectTab(which) {
+    var cleanSel = which === "clean";
+    tabClean.setAttribute("aria-selected", String(cleanSel));
+    tabScan.setAttribute("aria-selected", String(!cleanSel));
+    panelClean.hidden = !cleanSel;
+    panelScan.hidden = cleanSel;
+  }
+  tabClean.addEventListener("click", function () { selectTab("clean"); });
+  tabScan.addEventListener("click", function () { selectTab("scan"); });
+
+  // ---- Section A: Clean ----
+  var cleanIn = $("clean-in"), cleanOut = $("clean-out"), cleanStatus = $("clean-status");
+  var aggressive = $("aggressive");
+
+  function setStatus(el, msg) {
+    el.textContent = "";
+    var s = document.createElement("strong");
+    s.textContent = msg;
+    el.appendChild(s);
+  }
+
+  function runClean() {
+    var res = analyze(cleanIn.value, aggressive.checked);
+    cleanOut.value = res.cleaned;
+    var msg = "Removed " + plural(res.removed, "hidden character", "hidden characters") +
+              ", replaced " + plural(res.replacedSpaces, "space", "spaces") + ".";
+    if (aggressive.checked && res.confusables > 0) {
+      msg += " Normalized " + plural(res.confusables, "look-alike letter", "look-alike letters") + ".";
+    }
+    setStatus(cleanStatus, msg);
+  }
+
+  $("clean-run").addEventListener("click", runClean);
+  $("clean-clear").addEventListener("click", function () {
+    cleanIn.value = ""; cleanOut.value = ""; cleanStatus.textContent = ""; cleanIn.focus();
+  });
+  $("clean-copy").addEventListener("click", function () {
+    copyText(cleanOut.value, cleanStatus);
+  });
+  $("clean-example").addEventListener("click", function () {
+    cleanIn.value = EXAMPLE;
+    runClean();
+  });
+
+  // ---- Section B: Scan ----
+  var scanIn = $("scan-in");
+  var scoreEl = $("scan-score"), barEl = $("scan-bar"), marksEl = $("scan-marks"), bdEl = $("scan-breakdown");
+
+  function runScan() {
+    var res = analyze(scanIn.value, false); // scan measures hidden marks only
+    var marks = res.marks;
+    var score = marks === 0 ? 0 : Math.min(100, 30 + marks * 10);
+
+    scoreEl.textContent = String(score);
+    barEl.style.width = score + "%";
+    var hue = Math.max(0, 120 - score * 1.2);
+    barEl.style.background = "hsl(" + hue + ", 75%, 45%)";
+
+    if (marks === 0) {
+      marksEl.textContent = "No hidden watermark marks detected.";
+    } else {
+      marksEl.textContent = plural(marks, "hidden watermark mark found", "hidden watermark marks found");
+    }
+
+    bdEl.textContent = "";
+    var parts = breakdownParts(res.counts);
+    for (var i = 0; i < parts.length; i++) {
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      chip.appendChild(document.createTextNode(parts[i].name + ": "));
+      var b = document.createElement("b");
+      b.textContent = String(parts[i].n);
+      chip.appendChild(b);
+      bdEl.appendChild(chip);
+    }
+  }
+
+  $("scan-run").addEventListener("click", runScan);
+  $("scan-clear").addEventListener("click", function () {
+    scanIn.value = "";
+    scoreEl.textContent = "0";
+    barEl.style.width = "0%";
+    barEl.style.background = "";
+    marksEl.textContent = "Enter text and press Scan.";
+    bdEl.textContent = "";
+    scanIn.focus();
+  });
+  $("scan-example").addEventListener("click", function () {
+    scanIn.value = EXAMPLE;
+    runScan();
+  });
+
+  // ---- Copy with fallback for file:// ----
+  function copyText(text, statusEl) {
+    function ok() { setStatus(statusEl, "Copied to clipboard."); }
+    function fail() { setStatus(statusEl, "Copy failed. Select the text and copy manually."); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok, function () { if (legacyCopy(text)) ok(); else fail(); });
+    } else {
+      if (legacyCopy(text)) ok(); else fail();
+    }
+  }
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      var okc = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return okc;
+    } catch (e) { return false; }
+  }
+
+  // ---- Demo string with hidden marks (built from code points so the source stays pure ASCII) ----
+  // Sequence: text, zero-width space (200B), word joiner (2060), a stray ZWJ (200D)
+  // after an ASCII letter, BOM (FEFF), an RLO bidi override (202E), then an emoji
+  // family (1F468 200D 1F469 200D 1F467) and a heart (2764 FE0F) that must survive
+  // cleaning when Aggressive mode is OFF.
+  var EXAMPLE = [
+    "Invoice", 0x200B, " total: 1", 0x2060, "000 USD", 0x200D, " ", 0x2014, " paid",
+    0xFEFF, " in full", 0x202E, ".  Emoji stay intact: ",
+    0x1F468, 0x200D, 0x1F469, 0x200D, 0x1F467, " and ", 0x2764, 0xFE0F, "."
+  ].map(function (x) { return typeof x === "number" ? String.fromCodePoint(x) : x; }).join("");
+
+  // Focus the first input for convenience
+  cleanIn.focus();
+})();
+</script>

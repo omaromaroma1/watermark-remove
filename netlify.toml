@@ -1,0 +1,7 @@
+# Watermark Cleaner is a static site: no build step, nothing to compile.
+# Netlify serves the folder as-is. This file is optional but makes the
+# "connect a Git repo" path explicit.
+
+[build]
+  command = ""
+  publish = "."
