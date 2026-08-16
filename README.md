@@ -15,14 +15,6 @@ Originality.ai, etc.) will flag the text, because no tool can reliably do that.
 
 Just double-click `index.html` — it opens in any modern browser and works fully offline.
 
-## Deploy to Netlify
+unicodego.netlify.app
 
-This is a static site with **no build step**. Two ways to publish:
 
-- **Drag-and-drop (fastest):** open <https://app.netlify.com/drop> and drag the project
-  folder (the one containing `index.html`) onto the page. Netlify hosts it instantly.
-- **Connect a Git repo:** push this folder to GitHub/GitLab/Bitbucket and "Import" it in
-  Netlify. Leave the **build command empty** and set the **publish directory** to the
-  repository root (`.`).
-
-No environment variables, functions, or configuration are required.
